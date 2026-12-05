@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор стоимости</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--tx:#1d2330;--mut:#6b7385;--ac:#2f6fed;--ac2:#e8effd;--bd:#dfe3ea;--dng:#d64545}
+  @media (prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1d222b;--tx:#e8ebf1;--mut:#9099ab;--ac:#6b9bff;--ac2:#25314d;--bd:#2c3340;--dng:#ff7a7a}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:16px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tabs button{flex:1;padding:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font-size:16px;cursor:pointer}
+  .tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+  h2{margin:0 0 12px;font-size:18px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:700px){.grid{grid-template-columns:1fr}}
+  label.f{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
+  input[type=number],input[type=text],select{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:16px}
+  .chk{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:8px;cursor:pointer}
+  .chk:hover{background:var(--ac2)}
+  .chk input{width:20px;height:20px;accent-color:var(--ac);flex:none}
+  .chk .n{flex:1}.chk .p{color:var(--mut);font-size:14px;white-space:nowrap}
+  .total{font-size:44px;font-weight:700;color:var(--ac);margin:4px 0}
+  .bd{font-size:14px;color:var(--mut)}
+  .bd div{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dashed var(--bd)}
+  .btn{padding:10px 16px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;cursor:pointer;font-size:15px}
+  .btn.pr{background:var(--ac);color:#fff;border-color:var(--ac)}
+  .btn.dl{color:var(--dng);padding:8px 12px}
+  .row{display:grid;grid-template-columns:1fr 110px 150px 44px;gap:8px;margin-bottom:8px;align-items:center}
+  .row2{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;margin-bottom:8px;align-items:center}
+  @media(max-width:700px){.row{grid-template-columns:1fr 90px 44px}.row select{grid-column:1/3;grid-row:2}.row .dl{grid-row:1;grid-column:3}}
+  .hint{font-size:13px;color:var(--mut);margin:0 0 10px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap}
+  .hid{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs">
+    <button id="tabCalc" class="on">Расчёт</button>
+    <button id="tabSet">Настройки</button>
+  </div>
+
+  <!-- РАСЧЁТ -->
+  <div id="pgCalc">
+    <div class="grid">
+      <div class="card">
+        <h2>Параметры</h2>
+        <label class="f">Количество сцен<input id="scenes" type="number" min="0" step="1"></label>
+        <label class="f">Количество персонажей<input id="chars" type="number" min="0" step="1"></label>
+        <label class="f">Хронометраж, сек<input id="dur" type="number" min="0" step="1"></label>
+        <label class="chk"><input id="src" type="checkbox"><span class="n" id="srcLbl">Исходник проекта</span></label>
+      </div>
+      <div class="card">
+        <h2>Услуги</h2>
+        <div id="list"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="bd" id="bd"></div>
+      <div class="total" id="total">0</div>
+      <button class="btn" id="reset">Сбросить</button>
+    </div>
+  </div>
+
+  <!-- НАСТРОЙКИ -->
+  <div id="pgSet" class="hid">
+    <div class="card">
+      <h2>Услуги</h2>
+      <p class="hint">Тип расчёта: «фикс» — цена один раз; «× сцены», «× персонажи» — цена умножается на количество; «× минуты» — на хронометраж/60.</p>
+      <div id="svcRows"></div>
+      <div class="bar"><button class="btn pr" id="addSvc">+ Добавить услугу</button></div>
+    </div>
+    <div class="card">
+      <h2>Коэффициент срочности по хронометражу</h2>
+      <p class="hint">Первая подходящая строка по возрастанию «до, сек». Пустое «до» — всё, что дальше.</p>
+      <div id="tierRows"></div>
+      <div class="bar"><button class="btn" id="addTier">+ Добавить диапазон</button></div>
+    </div>
+    <div class="card">
+      <h2>Исходник проекта</h2>
+      <label class="f">Множитель<input id="srcK" type="number" step="0.01" min="0"></label>
+    </div>
+    <div class="card">
+      <h2>Данные</h2>
+      <p class="hint">Всё хранится в браузере. Для переноса на другой компьютер или резервной копии — экспорт/импорт.</p>
+      <div class="bar">
+        <button class="btn" id="exp">Экспорт в файл</button>
+        <button class="btn" id="imp">Импорт из файла</button>
+        <button class="btn dl" id="def">Вернуть исходные</button>
+        <input id="file" type="file" accept=".json" class="hid">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY='calc-settings-v1';
+const MODES=[['fixed','фикс'],['scene','× сцены'],['char','× персонажи'],['minute','× минуты']];
+const DEFAULTS=()=>({
+  services:[
+    {id:'scani',name:'Анимация сцены',price:1780,mode:'scene'},
+    {id:'chani',name:'Анимация персонажа',price:1780,mode:'char'},
+    {id:'alogo',name:'Анимация логотипа',price:3500,mode:'fixed'},
+    {id:'sldiz',name:'Дизайн слайда',price:1350,mode:'scene'},
+    {id:'subtl',name:'Субтитры',price:950,mode:'minute'},
+    {id:'mater',name:'Подбор материалов',price:3000,mode:'fixed'},
+    {id:'retoo',name:'Обработка материалов',price:500,mode:'scene'},
+    {id:'resiz',name:'Ресайз',price:2000,mode:'fixed'},
+    {id:'editone',name:'Внесение правки',price:2500,mode:'fixed'},
+    {id:'chscene',name:'Изменение сцены',price:2800,mode:'fixed'},
+    {id:'stb',name:'Раскадровка',price:1400,mode:'fixed'}
+  ],
+  tiers:[{upTo:15,k:1.5},{upTo:30,k:1.3},{upTo:59,k:1.2},{upTo:300,k:1},{upTo:null,k:0.9}],
+  srcK:1.15
+});
+
+let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.services))S=DEFAULTS();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('ru-RU');
+const num=(v,d)=>{const x=parseFloat(v);return isNaN(x)?d:x};
+const checked=new Set();
+
+/* ---------- расчёт ---------- */
+function tierK(t){
+  const ts=S.tiers.slice().sort((a,b)=>(a.upTo==null?Infinity:a.upTo)-(b.upTo==null?Infinity:b.upTo));
+  for(const x of ts) if(x.upTo==null||t<=x.upTo) return x.k;
+  return 1;
+}
+function calc(){
+  const sc=num($('scenes').value,1), ch=num($('chars').value,0), t=num($('dur').value,0);
+  let sum=0, lines=[];
+  S.services.filter(s=>checked.has(s.id)).forEach(s=>{
+    const m={fixed:1,scene:sc,char:ch,minute:t/60}[s.mode];
+    const v=s.price*m; sum+=v;
+    lines.push([s.name+(s.mode==='fixed'?'':' ('+MODES.find(x=>x[0]===s.mode)[1]+': '+(+m.toFixed(2))+')'),fmt(v)]);
+  });
+  const k=tierK(t), p=$('src').checked?S.srcK:1;
+  if(lines.length){
+    if(k!==1)lines.push(['Коэффициент по хронометражу','×'+k]);
+    if(p!==1)lines.push(['Исходник проекта','×'+p]);
+  }
+  $('bd').innerHTML=lines.map(l=>`<div><span>${esc(l[0])}</span><span>${l[1]}</span></div>`).join('');
+  $('total').textContent=fmt(sum*k*p)+' ₽';
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderList(){
+  const keep=new Set(S.services.map(s=>s.id));
+  [...checked].forEach(i=>{if(!keep.has(i))checked.delete(i)});
+  $('list').innerHTML=S.services.map(s=>`<label class="chk"><input type="checkbox" data-id="${esc(s.id)}" ${checked.has(s.id)?'checked':''}><span class="n">${esc(s.name)}</span><span class="p">${fmt(s.price)} ₽${s.mode==='fixed'?'':' '+MODES.find(x=>x[0]===s.mode)[1].replace('×','/').replace(' ','')}</span></label>`).join('');
+  $('srcLbl').textContent='Исходник проекта (×'+S.srcK+')';
+  calc();
+}
+$('list').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?checked.add(id):checked.delete(id);calc()});
+['scenes','chars','dur','src'].forEach(i=>$(i).addEventListener('input',calc));
+function resetForm(){$('scenes').value=1;$('chars').value=0;$('dur').value=60;$('src').checked=false;checked.clear();renderList()}
+$('reset').onclick=resetForm;
+
+/* ---------- настройки ---------- */
+function renderSettings(){
+  $('svcRows').innerHTML=S.services.map((s,i)=>`<div class="row">
+    <input type="text" data-k="name" data-i="${i}" value="${esc(s.name)}" placeholder="Название">
+    <input type="number" data-k="price" data-i="${i}" value="${s.price}" min="0" step="any">
+    <select data-k="mode" data-i="${i}">${MODES.map(m=>`<option value="${m[0]}" ${m[0]===s.mode?'selected':''}>${m[1]}</option>`).join('')}</select>
+    <button class="btn dl" data-del="${i}" title="Удалить">✕</button></div>`).join('');
+  $('tierRows').innerHTML=S.tiers.map((t,i)=>`<div class="row2">
+    <input type="number" data-t="upTo" data-i="${i}" value="${t.upTo==null?'':t.upTo}" placeholder="до, сек (пусто = дальше)">
+    <input type="number" data-t="k" data-i="${i}" value="${t.k}" step="0.01" placeholder="коэф.">
+    <button class="btn dl" data-tdel="${i}" title="Удалить">✕</button></div>`).join('');
+  $('srcK').value=S.srcK;
+}
+$('svcRows').addEventListener('input',e=>{
+  const {k,i}=e.target.dataset; if(k==null)return;
+  S.services[i][k]=k==='price'?num(e.target.value,0):e.target.value; save();
+});
+$('svcRows').addEventListener('change',e=>{if(e.target.dataset.k==='mode')save()});
+$('svcRows').addEventListener('click',e=>{
+  const i=e.target.dataset.del; if(i==null)return;
+  if(confirm('Удалить «'+S.services[i].name+'»?')){S.services.splice(i,1);save();renderSettings()}
+});
+$('addSvc').onclick=()=>{
+  S.services.push({id:'s'+Date.now().toString(36),name:'Новая услуга',price:0,mode:'fixed'});
+  save();renderSettings();const r=$('svcRows').querySelectorAll('input[data-k=name]');r[r.length-1].select();
+};
+$('tierRows').addEventListener('input',e=>{
+  const {t,i}=e.target.dataset; if(t==null)return;
+  S.tiers[i][t]=t==='upTo'?(e.target.value===''?null:num(e.target.value,0)):num(e.target.value,1); save();
+});
+$('tierRows').addEventListener('click',e=>{
+  const i=e.target.dataset.tdel; if(i==null)return;
+  S.tiers.splice(i,1);save();renderSettings();
+});
+$('addTier').onclick=()=>{S.tiers.push({upTo:0,k:1});save();renderSettings()};
+$('srcK').addEventListener('input',e=>{S.srcK=num(e.target.value,1);save()});
+
+$('exp').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+  a.download='calc-settings.json';a.click();
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  f.text().then(t=>{
+    const d=JSON.parse(t);
+    if(!Array.isArray(d.services)||!Array.isArray(d.tiers))throw 0;
+    S=d;save();renderSettings();renderList();
+  }).catch(()=>alert('Неверный файл настроек'));
+  e.target.value='';
+};
+$('def').onclick=()=>{if(confirm('Вернуть исходный список услуг и коэффициенты?')){S=DEFAULTS();save();renderSettings();renderList()}};
+
+/* ---------- вкладки ---------- */
+function tab(set){
+  $('pgCalc').classList.toggle('hid',set);$('pgSet').classList.toggle('hid',!set);
+  $('tabCalc').classList.toggle('on',!set);$('tabSet').classList.toggle('on',set);
+  if(set)renderSettings();else renderList();
+}
+$('tabCalc').onclick=()=>tab(false);$('tabSet').onclick=()=>tab(true);
+
+resetForm();
+</script>
+</body>
+</html>
